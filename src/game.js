@@ -13,7 +13,7 @@ const PLACES = {
 };
 const seatAt = p => PLACES[g.seats][p], betAt = p => { const [x, z] = seatAt(p); return p ? [x * (Math.abs(x) > 9 ? 0.56 : 0.72) + (g.seats === 2 ? 4.6 : 0), z * 0.62 + (z > 0 ? 1.6 : 0)] : [0, 3.5]; };
 // Names stand beside the people at the far side, over the deck, so the cloth stays free for cards and chips.
-const tagAt = p => { const [x, z] = seatAt(p); return p === 0 ? [-5.1, 7.2] : Math.abs(x) > 9 ? [x * 1.09, z + 2.6] : [x * 1.12 + (x < 0 ? -4.4 : 4.4), z - 3.2]; };
+const tagAt = p => { const [x, z] = seatAt(p); return p === 0 ? [-5.1, 7.2] : Math.abs(x) > 9 ? [x * 1.2, z - 4.8] : [x * 1.12 + (x < 0 ? -4.4 : 4.4), z - 3.2]; };
 const POT = [0, -2.35], DECK = [-6.9, 0.2], BOARD = i => [(i - 2) * 1.85, 0.15];
 
 // ---- Building ------------------------------------------------------------------------------------
@@ -192,7 +192,7 @@ function update(dt) {
 }
 
 // ---- Every picture -------------------------------------------------------------------------------
-const _v = new THREE.Vector3(); function pin(id, x, y, z) { _v.set(x, y, z).project(camera); const el = $(id), w = el.offsetWidth / 2 + 6, h = el.offsetHeight / 2; el.style.left = `${clamp((_v.x + 1) / 2 * innerWidth, w, innerWidth - w)}px`; el.style.top = `${clamp((1 - _v.y) / 2 * innerHeight, 50 + h, innerHeight - 58 - h)}px`; }
+const _v = new THREE.Vector3(); function pin(id, x, y, z) { _v.set(x, y, z).project(camera); const el = $(id), w = el.offsetWidth / 2 + 6, h = el.offsetHeight / 2; el.style.left = `${clamp((_v.x + 1) / 2 * innerWidth, w, innerWidth - w)}px`; el.style.top = `${clamp((1 - _v.y) / 2 * innerHeight, 50 + h, $('panel').offsetTop - 8 - h)}px`; }
 function tags() {
   const live = state === 'playing' || state === 'paused';
   for (let p = 0; p < 5; p++) {
@@ -208,10 +208,11 @@ function draw(dt) {
   if (state !== 'paused') for (const o of cards) { if (!o.visible) continue; const u = o.userData, k = 1 - Math.exp(-dt * (calm() ? 60 : 9)); if (o.position.distanceTo(u.to) > 0.003 || u.turn.angleTo(o.quaternion) > 0.004 || Math.abs(o.scale.x - u.size) > 0.003) moving = true; o.position.lerp(u.to, k); o.quaternion.slerp(u.turn, k); o.scale.setScalar(damp(o.scale.x, u.size, 9, dt)); }
   if (!calm()) { tide += dt; water.material.map.offset.set(tide * 0.004, Math.sin(tide * 0.25) * 0.01); for (let p = 1; p < 5; p++) { const o = people[p]; if (!o.visible) continue; const u = o.userData, to = g.turn === p && !g.done ? 0.13 : g.folded[p] ? -0.12 : 0; u.lean = damp(u.lean, to, 5, dt); u.nod = Math.max(0, (u.nod ?? 0) - dt * 2.5); if (Math.abs(u.lean - to) > 0.004 || u.nod) moving = true; o.rotation.x = 0; u.head.rotation.x = u.lean * 1.6 + Math.sin(u.nod * Math.PI) * 0.25; u.head.rotation.y = Math.sin(tide * 0.5 + p * 2) * 0.12; } }
   document.body.classList.toggle('playing', playing); if (heraldTimer > 0 && (heraldTimer -= dt) <= 0) $('herald').classList.remove('show');
-  const text = [g.list.length, g.hand, at, amount, sure, idle, shown, state, g.turn, waiting !== null, scenes.length > 0, hurry].join('|'); if (text === told) return; told = text; tags();
+  const text = [g.list.length, g.hand, at, amount, sure, idle, shown, state, g.turn, waiting !== null, scenes.length > 0, hurry].join('|'); if (text === told) return; told = text;
   $('turn').textContent = g.done ? say('handN', { n: g.hand }) : mine() ? say('yourTurn') : say('thinks', { who: nameOf(g.turn) }); $('blinds').textContent = say('blindsAre', { a: money(g.small), b: money(g.big), n: g.hand }); $('foe').textContent = `${say(LEVELS[g.level])} · ${say('seedIs', { seed: g.seed })}`;
   for (const id of ['fold', 'call', 'raise', 'half', 'full', 'all', 'hint']) $(id).hidden = !idle; const may = idle && canRaise(); for (const id of ['raise', 'half', 'full', 'all']) $(id).hidden = !may;
   if (idle) { ['fold', 'call', 'raise'].forEach((id, i) => { const b = $(id); b.classList.toggle('on', i === at); b.setAttribute('aria-pressed', i === at); if (i < 2 || may) b.textContent = i === 2 && sure ? say('sure') : actName(i); }); ['half', 'full', 'all'].forEach(id => { $(id).textContent = say(id); }); }
   if (playing && idle) { const now = `${g.hand} ${g.list.length}`; if (now !== heldBack) { heldBack = now; tell(sentences([say('yourTurn'), ...g.street ? [] : [say('youHold', { cards: spell(g.hole[0]) })], holding(), actName(1)], LANG)); } }
   readOut(); if (g.done && shown) $('tip').textContent = `${winnersSay()} · ${spoken('goOn')}`; else if (idle) fill($('tip'), at === 2 ? 'tipRaise' : 'tipPlay'); else if (g.folded[0] && !g.done) fill($('tip'), 'tipSkip'); else $('tip').textContent = '';
+  tags();                                                  // last: they keep clear of the line below, whose height is known only now
 }
