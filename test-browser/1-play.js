@@ -90,4 +90,4 @@ async () => {
   out.seedShown = $('seed-now').textContent.includes('low water');
   localStorage.setItem('probe', JSON.stringify([T.g.list, T.g.deck]));
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs });
-};
+}

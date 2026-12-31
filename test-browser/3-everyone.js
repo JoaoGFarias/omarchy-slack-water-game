@@ -85,4 +85,4 @@ async () => {
     );
   }
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, lang: document.documentElement.lang, errs });
-};
+}

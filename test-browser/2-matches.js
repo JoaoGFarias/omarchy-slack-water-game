@@ -62,4 +62,4 @@ async () => {
   out.ended = ends.length === 6;
   out.ownSeeds = seeds.size === 6;
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, ends, seeds: [...seeds], errs: errs.slice(0, 5) });
-};
+}
