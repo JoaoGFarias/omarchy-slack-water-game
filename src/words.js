@@ -107,8 +107,10 @@ const WORDS = {
     kRaise: 'Bet or raise',
     kSizes: 'Raise by half the pot, the pot, everything',
     kHint: 'What a careful player would do',
-    rule1: 'Everyone gets two cards of their own, and five more are laid out for all: three, then one, then one. The best five of the seven win, or whoever is left when all others fold.',
-    rule2: 'From low to high: high card, pair, two pair, three of a kind, straight, flush, full house, four of a kind, straight flush. The chips are brass tokens and are worth nothing ashore.',
+    rule1:
+      'Everyone gets two cards of their own, and five more are laid out for all: three, then one, then one. The best five of the seven win, or whoever is left when all others fold.',
+    rule2:
+      'From low to high: high card, pair, two pair, three of a kind, straight, flush, full house, four of a kind, straight flush. The chips are brass tokens and are worth nothing ashore.',
   },
   pt: {
     title: 'SLACK WATER',
@@ -217,8 +219,10 @@ const WORDS = {
     kRaise: 'Apostar ou aumentar',
     kSizes: 'Aumentar meio pote, um pote, tudo',
     kHint: 'O que um jogador cuidadoso faria',
-    rule1: 'Cada um recebe duas cartas, e mais cinco são abertas para todos: três, depois uma, depois uma. Vencem as melhores cinco das sete, ou quem sobrar quando os outros desistem.',
-    rule2: 'Da menor à maior: carta alta, par, dois pares, trinca, sequência, flush, full house, quadra, straight flush. As fichas são de latão e não valem nada em terra.',
+    rule1:
+      'Cada um recebe duas cartas, e mais cinco são abertas para todos: três, depois uma, depois uma. Vencem as melhores cinco das sete, ou quem sobrar quando os outros desistem.',
+    rule2:
+      'Da menor à maior: carta alta, par, dois pares, trinca, sequência, flush, full house, quadra, straight flush. As fichas são de latão e não valem nada em terra.',
   },
   es: {
     title: 'SLACK WATER',
@@ -327,8 +331,10 @@ const WORDS = {
     kRaise: 'Apostar o subir',
     kSizes: 'Subir medio bote, un bote, todo',
     kHint: 'Lo que haría un jugador prudente',
-    rule1: 'Cada uno recibe dos cartas y se descubren cinco para todos: tres, luego una y luego otra. Ganan las mejores cinco de las siete, o quien quede si los demás se retiran.',
-    rule2: 'De menor a mayor: carta alta, pareja, doble pareja, trío, escalera, color, full, póquer, escalera de color. Las fichas son de latón y en tierra no valen nada.',
+    rule1:
+      'Cada uno recibe dos cartas y se descubren cinco para todos: tres, luego una y luego otra. Ganan las mejores cinco de las siete, o quien quede si los demás se retiran.',
+    rule2:
+      'De menor a mayor: carta alta, pareja, doble pareja, trío, escalera, color, full, póquer, escalera de color. Las fichas son de latón y en tierra no valen nada.',
   },
   fr: {
     title: 'SLACK WATER',
@@ -437,8 +443,10 @@ const WORDS = {
     kRaise: 'Miser ou relancer',
     kSizes: 'Relancer d’un demi-pot, du pot, de tout',
     kHint: 'Ce que ferait un joueur prudent',
-    rule1: 'Chacun reçoit deux cartes, et cinq autres sont posées pour tous : trois, puis une, puis une. Les cinq meilleures des sept gagnent, ou celui qui reste quand les autres se couchent.',
-    rule2: 'De la plus faible à la plus forte : carte haute, paire, deux paires, brelan, suite, couleur, full, carré, quinte flush. Les jetons sont en laiton et ne valent rien à terre.',
+    rule1:
+      'Chacun reçoit deux cartes, et cinq autres sont posées pour tous : trois, puis une, puis une. Les cinq meilleures des sept gagnent, ou celui qui reste quand les autres se couchent.',
+    rule2:
+      'De la plus faible à la plus forte : carte haute, paire, deux paires, brelan, suite, couleur, full, carré, quinte flush. Les jetons sont en laiton et ne valent rien à terre.',
   },
   de: {
     title: 'SLACK WATER',
@@ -547,8 +555,10 @@ const WORDS = {
     kRaise: 'Setzen oder erhöhen',
     kSizes: 'Um den halben Pot, den Pot, alles erhöhen',
     kHint: 'Was ein umsichtiger Spieler täte',
-    rule1: 'Jeder bekommt zwei eigene Karten, und fünf liegen für alle aus: drei, dann eine, dann noch eine. Die besten fünf der sieben gewinnen, oder wer übrig bleibt, wenn alle anderen passen.',
-    rule2: 'Von niedrig bis hoch: höchste Karte, Paar, zwei Paare, Drilling, Straße, Flush, Full House, Vierling, Straight Flush. Die Chips sind aus Messing und an Land nichts wert.',
+    rule1:
+      'Jeder bekommt zwei eigene Karten, und fünf liegen für alle aus: drei, dann eine, dann noch eine. Die besten fünf der sieben gewinnen, oder wer übrig bleibt, wenn alle anderen passen.',
+    rule2:
+      'Von niedrig bis hoch: höchste Karte, Paar, zwei Paare, Drilling, Straße, Flush, Full House, Vierling, Straight Flush. Die Chips sind aus Messing und an Land nichts wert.',
   },
   zh: {
     title: 'SLACK WATER',

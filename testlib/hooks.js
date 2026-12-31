@@ -1,1 +1,49 @@
-window.T = { tick(n) { for (let i = 0; i < n && state === 'playing'; i++) update(1 / 120); }, finish() { hush(); for (let i = 0; i < 99 && scenes.length; i++) runScenes(1); }, get g() { return g; }, set g(v) { g = v; shown = !!g.done; arrange(true); freshTurn(); }, get state() { return state; }, get busy() { return scenes.length + (answer ? 1 : 0) + (waiting ? 1 : 0); }, get thread() { return !!thread; }, get at() { return at; }, get amount() { return amount; }, get log() { return _report(); }, mine: () => mine() || !!g.done, ready, commit, choices, goOn, core, opt, show, calm, reset, name: NAME, words: WORDS[LANG], end: resign };
+window.T = {
+  tick(n) {
+    for (let i = 0; i < n && state === 'playing'; i++) update(1 / 120);
+  },
+  finish() {
+    hush();
+    for (let i = 0; i < 99 && scenes.length; i++) runScenes(1);
+  },
+  get g() {
+    return g;
+  },
+  set g(v) {
+    g = v;
+    shown = !!g.done;
+    arrange(true);
+    freshTurn();
+  },
+  get state() {
+    return state;
+  },
+  get busy() {
+    return scenes.length + (answer ? 1 : 0) + (waiting ? 1 : 0);
+  },
+  get thread() {
+    return !!thread;
+  },
+  get at() {
+    return at;
+  },
+  get amount() {
+    return amount;
+  },
+  get log() {
+    return _report();
+  },
+  mine: () => mine() || !!g.done,
+  ready,
+  commit,
+  choices,
+  goOn,
+  core,
+  opt,
+  show,
+  calm,
+  reset,
+  name: NAME,
+  words: WORDS[LANG],
+  end: resign,
+};
