@@ -262,7 +262,7 @@ const savedGame = () => (FIXED_SEED ? null : restore(saved.get('state', null)));
 function finish(won, title, detail) {
   hush();
   saved.remove_('state');
-  const t = (tally[`${g.seats}-${g.level}`] ??= [0, 0]);
+  const t = (tally[`${game.seats}-${game.level}`] ??= [0, 0]);
   t[0] += won ? 1 : 0;
   t[1]++;
   if (!FIXED_SEED) saved.set('tally', tally);

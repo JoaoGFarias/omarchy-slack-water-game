@@ -7,11 +7,11 @@ window.T = {
     for (let i = 0; i < 99 && scenes.length; i++) runScenes(1);
   },
   get g() {
-    return g;
+    return game;
   },
   set g(v) {
-    g = v;
-    shown = !!g.done;
+    game = v;
+    shown = !!game.done;
     arrange(true);
     freshTurn();
   },
@@ -33,7 +33,7 @@ window.T = {
   get log() {
     return _report();
   },
-  mine: () => mine() || !!g.done,
+  mine: () => mine() || !!game.done,
   ready,
   commit,
   choices,
