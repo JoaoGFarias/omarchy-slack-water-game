@@ -85,6 +85,17 @@ test('bold players raise more often and more', () => {
   const good = { hole: cards('Js Jd'), board: cards('9s 4d 2h'), owe: 0, bet: 0, pot: 100 }, sum = bold => { let n = 0, s = 0; for (let seed = 1; seed <= 80; seed++) { const { move } = ask(good, { seed, runs: 50, manner: { ...calm, bold } }); if (up(move)) { n++; s += move; } } return [n, s / n]; };
   const [a, x] = sum(0), [b, y] = sum(1); assert.ok(b >= a && y > x + 15, `${a} times ${x}, ${b} times ${y}`);
 });
+test('small things count: a fair share of the pot, two listeners, and what a big call puts at risk', () => {
+  // Half the pot is still a price at which a good hand is raised.
+  assert.ok(often({ hole: cards('8s 8d'), board: cards('Qc 4d 2h'), owe: 50, pot: 100, min: 100 }, up, { manner: { ...calm, bold: 1 } }) > 0.25);
+  const junk = { hole: cards('7s 2d'), board: cards('As Kd Jh Tc 4s'), owe: 0, last: true, bold: [0, 0] }; assert.ok(often(junk, up, { manner: { ...calm, bluff: 1 } }) > 0.1, 'a bluff against two');
+  // A hand that can't win still takes the next card for nothing, however careful the player.
+  assert.equal(often({ hole: cards('2c 3d'), board: cards('As Ks Qs Js 9h'), owe: 0, bold: [0, 0, 0, 0], min: null, max: null }, m => m === 'call', { level: 1, manner: { ...calm, loose: 0 } }), 1);
+  // Even odds with everything at stake: the hard player lets it go, the even one doesn't mind.
+  const edge = { hole: cards('As Qd'), board: cards('Kc 9d 5h'), owe: 1000, pot: 1000, stack: 1000, min: null, max: null }, calls = level => { let n = 0; for (let seed = 1; seed <= 40; seed++) if (ask(edge, { level, seed, runs: 700 }).move === 'call') n++; return n / 40; };
+  assert.ok(calls(2) < 0.3, String(calls(2))); assert.ok(calls(1) > 0.5, String(calls(1)));
+});
+test('a raise to exactly seven tenths of the chips is left as it is', () => assert.equal(often({ min: 70, max: 100, stack: 100, owe: 0, pot: 10 }, m => m === 70) > 0.6, true));
 test('the thinker answers as recorded', () => assert.deepEqual(RECORDED.asks.map(([hole, board, more, level, seed]) => ask({ hole: cards(hole), board: board ? cards(board) : [], ...more }, { level, seed, manner: { loose: 0.6, bold: 0.7, bluff: 0.6 }, runs: 40 }).move), RECORDED.asks.map(a => a[5])));
 
 import fs from 'node:fs';

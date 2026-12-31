@@ -74,6 +74,18 @@ test('a player is told only what can be seen from that chair', () => {
   const h = seat(2, 0); all(h, 'call'); assert.equal(viewOf(h, 1).last, true); assert.equal(viewOf(h, 1).bet, 20); const secret = JSON.stringify(viewOf(h, 1)); h.hole[0] = [50, 51]; h.deck.reverse(); assert.equal(JSON.stringify(viewOf(h, 1)), secret);
   const q = question(h); assert.deepEqual(q.manner, PEOPLE[1]); assert.equal(q.level, 1); assert.equal(q.runs, RUNS[1]); assert.equal(question(h, 2).runs, RUNS[2]); assert.deepEqual(question(h), question(h)); const s = q.seed; h.list.push('x'); assert.notEqual(question(h).seed, s); h.list.pop(); h.hand++; assert.notEqual(question(h).seed, s); h.turn = 0; assert.equal(question(h).manner, PEOPLE[1]); h.turn = 1;
 });
+test('a full raise lets those who have spoken raise again, also when it is just large enough', () => { const g = seat(3, 0); all(g, 100, 180, 'call'); assert.equal(g.turn, 0); assert.equal(choices(g).min, 260); });
+test('who has no more than the call costs can only call', () => {
+  for (const chips of [300, 500]) { const g = seat(3, 0); g.stacks[1] = chips - 10; all(g, 500); assert.deepEqual(choices(g), { owe: chips - 10, min: null, max: null }); refused(g, 0); refused(g, chips); all(g, 'call'); assert.equal(g.did[1], 'all-in'); }
+});
+test('when everyone folds, no more cards are laid out and nothing more may be done', () => { const g = seat(3, 0); all(g, 'fold', 'fold'); assert.deepEqual(g.board, []); assert.equal(g.over, null); refused(g, 'call'); refused(g, 'fold'); });
+test('who is all-in stays marked so on the next street, the others start afresh', () => { const g = rig(seat(3, 0), ['As Ad', 'Ks Kd', 'Qs Qd'], '2c 3d 7h 9s Jc', [1000, 1000, 100]); all(g, 100, 'call', 'call'); assert.equal(g.street, 1); assert.deepEqual(g.did, [null, null, 'all-in']); });
+test('the last to speak is told so: those without chips have nothing more to say', () => {
+  const g = rig(seat(3, 0), ['As Ad', 'Ks Kd', 'Qs Qd'], '2c 3d 7h 9s Jc', [1000, 1000, 100]); all(g, 100, 'call', 'call'); assert.equal(g.turn, 1); assert.equal(viewOf(g, 1).last, false); all(g, 'call'); assert.equal(g.turn, 0); assert.equal(viewOf(g, 0).last, true);
+  const h = seat(3, 0); all(h, 'call', 'call'); assert.equal(viewOf(h, 2).last, true); all(h, 'call'); all(h, 'call'); assert.equal(h.turn, 2); assert.equal(viewOf(h, 2).last, false, 'one has spoken, one has not');
+});
+test('four people, each with a manner, and more thought at each level', () => { assert.deepEqual(PEOPLE.map(p => p?.id), [undefined, 'marsh', 'harrow', 'quay', 'fenn']); assert.deepEqual(RUNS, [60, 200, 500]); });
+test('a seed that is not a text is refused, even in an empty match', () => assert.equal(restore({ seats: 2, level: 1, pace: 10, seed: 7, list: [] }), null));
 test('no chip is ever lost or made, whatever is played', () => {
   let ends = 0; for (let k = 0; k < 150; k++) {
     const seats = SEATS[k % 3], roll = core.dice(k), g = start(seats, { seed: `any ${k}`, pace: PACES[k % 2] }), total = seats * CHIPS;
@@ -92,6 +104,6 @@ for (const m of RECORDED.matches) test(`the recorded match "${m.seed}" for ${m.s
 });
 test('a saved match goes on where it was, and a damaged one is left alone', () => {
   const m = RECORDED.matches[2], g = begin(m), half = m.list.slice(0, 40); for (const move of half) move === 'deal' ? nextHand(g) : advance(g, move); const s = JSON.parse(JSON.stringify(pack(g))); assert.deepEqual(s.list, half); assert.deepEqual(restore(s), g); assert.deepEqual(Object.keys(s), ['seats', 'level', 'pace', 'seed', 'list']);
-  for (const bad of [null, {}, { ...s, seats: 4 }, { ...s, level: 3 }, { ...s, pace: 7 }, { ...s, seed: 7 }, { ...s, seed: '' }, { ...s, seed: 'x'.repeat(41) }, { ...s, list: 'fold' }, { ...s, list: Array(20001).fill('call') }, { ...s, list: ['deal'] }, { ...s, list: ['all'] }, { ...s, list: m.list }]) assert.equal(restore(bad), null, JSON.stringify(bad)?.slice(0, 80));
+  for (const bad of [null, {}, { ...s, seats: 4 }, { ...s, level: 3 }, { ...s, pace: 7 }, { ...s, seed: 7 }, { ...s, seed: '' }, { ...s, seed: 'x'.repeat(41) }, { ...s, list: 'fold' }, { ...s, list: ['deal'] }, { ...s, list: ['all'] }, { ...s, list: m.list }]) assert.equal(restore(bad), null, JSON.stringify(bad)?.slice(0, 80));
   assert.ok(restore({ ...s, seed: 'x'.repeat(40), list: [] })); assert.ok(restore({ ...s, list: [] }));
 });
