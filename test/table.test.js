@@ -86,6 +86,7 @@ test('the last to speak is told so: those without chips have nothing more to say
 });
 test('four people, each with a manner, and more thought at each level', () => { assert.deepEqual(PEOPLE.map(p => p?.id), [undefined, 'marsh', 'harrow', 'quay', 'fenn']); assert.deepEqual(RUNS, [60, 200, 500]); });
 test('a seed that is not a text is refused, even in an empty match', () => assert.equal(restore({ seats: 2, level: 1, pace: 10, seed: 7, list: [] }), null));
+test('a new hand starts with a clean slate for every seat', () => { for (const seats of [2, 3, 5]) { const g = seat(seats, 0); assert.deepEqual([g.acted, g.did].map(l => [l.length, Object.keys(l).length]), [[seats, seats], [seats, seats]]); assert.ok(g.acted.every(a => a === false)); assert.ok(g.did.every(d => d === null)); } });
 test('no chip is ever lost or made, whatever is played', () => {
   let ends = 0; for (let k = 0; k < 150; k++) {
     const seats = SEATS[k % 3], roll = core.dice(k), g = start(seats, { seed: `any ${k}`, pace: PACES[k % 2] }), total = seats * CHIPS;

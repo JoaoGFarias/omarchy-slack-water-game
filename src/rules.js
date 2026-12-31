@@ -30,7 +30,7 @@ export function pokerCore() {
   const topOfRun = bits => { for (let top = 12; top >= 4; top--) if ((bits >> (top - 4) & 31) === 31) return top; return (bits & 0x100f) === 0x100f ? 3 : 0; };
   const pack = (kind, ranks) => ranks.reduce((sum, r, i) => sum + r * 16 ** (4 - i), kind * 16 ** 5);
   function worth(cards) {
-    const counts = Array(13).fill(0), suits = [], ofSuit = [0, 0, 0, 0];
+    const counts = Array(13).fill(0), ofSuit = [0, 0, 0, 0], suits = ofSuit.slice();
     let bits = 0;
     for (const c of cards) { counts[rankOf(c)]++; suits[suitOf(c)] |= 1 << rankOf(c); ofSuit[suitOf(c)]++; bits |= 1 << rankOf(c); }
     const flush = suits.find((_, s) => ofSuit[s] >= 5), high = (from, n) => { const out = []; for (let r = 12; out.length < n; r--) if (from >> r & 1) out.push(r); return out; };
@@ -90,12 +90,18 @@ export function pokerCore() {
     const strong = fair + (1 - fair) * (0.36 - manner.bold * 0.14), good = feel > strong, great = feel > fair + (1 - fair) * 0.62, size = 0.45 + manner.bold * 0.35 + roll() * 0.25;
     // Stryker disable next-line EqualityOperator: two measured chances are never exactly equal
     if (great && roll() < 0.88) return raise(size + 0.15);
-    if (good && owe <= pot * 0.5 && roll() < 0.35 + manner.bold * 0.45) return raise(size);
+    if (good && owe <= pot * 0.5) {
+      // Stryker disable next-line EqualityOperator: two measured chances are never exactly equal
+      if (roll() < 0.35 + manner.bold * 0.45) return raise(size);
+    }
     // A bluff tells the story of a strong hand, so it needs few listeners and a table that could have helped.
-    if (level > 0 && n <= 2 && owe <= blind && roll() < manner.bluff * (view.last ? 0.4 : 0.2)) return raise(size);
+    if (level > 0 && n <= 2 && owe <= blind) {
+      // Stryker disable next-line EqualityOperator: two measured chances are never exactly equal
+      if (roll() < manner.bluff * (view.last ? 0.4 : 0.2)) return raise(size);
+    }
     if (!owe) return move('call');
     // Gentle players want to see the next card and pay too much for it. The better ones ask what a card costs.
-    const extra = level === 0 ? 0.1 + manner.loose * 0.1 : (manner.loose - 0.5) * 0.08, risk = level === 2 ? 0.05 * owe / (stack + 1) : 0;
+    const extra = level === 0 ? 0.1 + manner.loose * 0.1 : (manner.loose - 0.5) * 0.08, risk = level === 2 ? 0.05 * owe / stack : 0;
     // Stryker disable next-line EqualityOperator: two measured chances are never exactly equal
     return feel + extra - risk >= odds ? move('call') : move('fold');
   }
