@@ -1,10 +1,13 @@
 async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); for (let i = 0; i < 100 && !window.T; i++) await wait(100);
-  const out = {}, errs = [], $ = id => document.getElementById(id), key = (k, c = k) => { for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { key: k, code: c, bubbles: true })); };
-  const until = async f => { for (let i = 0; i < 100 && !f(); i++) await wait(30); return !!f(); }; addEventListener('error', e => errs.push(e.message));
-  key(' ', 'Space'); out.started = await until(() => T.state === 'playing');
-  while (T.g.score < 3) T.g.at.x !== T.g.gem.x ? T.go(Math.sign(T.g.gem.x - T.g.at.x), 0) : T.go(0, Math.sign(T.g.gem.y - T.g.at.y));
-  out.scored = await until(() => $('score').textContent === '3');
-  key('Escape', 'Escape'); out.paused = await until(() => T.state === 'paused'); key('Escape', 'Escape'); out.resumed = await until(() => T.state === 'playing');
-  T.tick(120 * 31); out.ended = T.state === 'won'; out.told = /3/.test($('over-detail').textContent);
-  key(' ', 'Space'); out.again = await until(() => T.state === 'playing' && T.g.score === 0);
+  const errs = [], out = {}, $ = id => document.getElementById(id), key = (k, c = k) => { for (const type of ['keydown', 'keyup']) (document.activeElement ?? window).dispatchEvent(new KeyboardEvent(type, { key: k, code: c, bubbles: true, cancelable: true })); };
+  addEventListener('error', e => errs.push(e.message)); const until = async f => { for (let i = 0; i < 400 && !f(); i++) { T.tick(10); await wait(20); } return !!f(); }, turn = () => until(() => T.ready() || (T.g.done && !T.busy));
+  // A seed is typed: no letter of it does anything in the game. The match that follows is that one, twice over.
+  const seed = $('seed'), type = async text => { seed.focus(); key('n', 'KeyN'); key('Escape'); seed.focus(); seed.value = text; seed.dispatchEvent(new Event('input', { bubbles: true })); seed.dispatchEvent(new Event('change', { bubbles: true })); await wait(50); }; await type('low water'); out.typing = T.state === 'title' && document.activeElement !== document.body; seed.blur();
+  key('1', 'Digit1'); await wait(100); out.two = T.g.seats === 2; key('3', 'Digit3'); await wait(100); out.five = T.g.seats === 5; out.seeded = T.g.seed === 'low water'; const deck = String(T.g.deck); T.reset(); out.sameCards = String(T.g.deck) === deck;
+  key('n', 'KeyN'); out.started = await until(() => T.state === 'playing'); out.logged = T.log.includes('low water'); await turn(); out.myTurn = T.ready() || !!T.g.done; if (T.g.done) { key(' ', 'Space'); await turn(); }
+  out.thread = T.thread; const before = T.g.list.length; key('ArrowUp'); T.tick(2); await wait(60); const a = T.amount; key('ArrowUp'); T.tick(2); await wait(60); out.raises = T.at === 2 && T.amount > a; key('ArrowLeft'); T.tick(2); await wait(60); out.back = T.at === 1;
+  key('h', 'KeyH'); T.tick(2); out.hint = await until(() => $('herald').textContent.length > 20); await until(() => T.ready()); key('c', 'KeyC'); out.called = await until(() => T.g.list.length > before);
+  // All the chips take a second press.
+  await turn(); for (let i = 0; i < 6 && (T.g.done || T.choices(T.g).min === null); i++) { if (T.g.done) key(' ', 'Space'); else key('c', 'KeyC'); T.tick(3); await wait(80); await turn(); } const n = T.g.list.length; key('3', 'Digit3'); T.tick(2); await wait(60); key(' ', 'Space'); T.tick(3); await wait(80); out.asksFirst = T.g.list.length === n && $('raise').textContent === T.words.sure;
+  key('ArrowLeft'); T.tick(2); await wait(50); key('ArrowLeft'); T.tick(2); await wait(50); key('Escape'); out.paused = await until(() => T.state === 'paused'); out.seedShown = $('seed-now').textContent.includes('low water'); localStorage.setItem('probe', JSON.stringify([T.g.list, T.g.deck]));
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, errs }); }
