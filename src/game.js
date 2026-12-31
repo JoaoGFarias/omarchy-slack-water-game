@@ -988,13 +988,8 @@ function tags() {
   pin('pot', POT[0], 0, POT[1] - 0.95);
 }
 
-function draw(dt) {
-  drawTable(dt);
-  const playing = state === 'playing';
-  const idle = ready();
-  shadows(moving);
-  music(98, [0, 2, 3, 5, 7, 9, 10], false, playing || state === 'title');
-  moving = false;
+// Every card glides to where it belongs.
+function moveCards(dt) {
   if (state !== 'paused')
     for (const o of cards) {
       if (!o.visible) continue;
@@ -1006,6 +1001,10 @@ function draw(dt) {
       o.quaternion.slerp(u.turn, k);
       o.scale.setScalar(damp(o.scale.x, u.size, 9, dt));
     }
+}
+
+// The water outside, and the others at the table: they lean in when it is their turn.
+function swayPeople(dt) {
   if (!calm()) {
     tide += dt;
     water.material.map.offset.set(tide * 0.004, Math.sin(tide * 0.25) * 0.01);
@@ -1022,6 +1021,60 @@ function draw(dt) {
       u.head.rotation.y = Math.sin(tide * 0.5 + p * 2) * 0.12;
     }
   }
+}
+
+function showStatus() {
+  $('turn').textContent = game.done ? say('handN', { n: game.hand }) : mine() ? say('yourTurn') : say('thinks', { who: nameOf(game.turn) });
+  $('blinds').textContent = say('blindsAre', { a: money(game.small), b: money(game.big), n: game.hand });
+  $('foe').textContent = `${say(LEVELS[game.level])} · ${say('seedIs', { seed: game.seed })}`;
+}
+
+function showButtons(idle) {
+  for (const id of ['fold', 'call', 'raise', 'half', 'full', 'all', 'hint']) $(id).hidden = !idle;
+  const may = idle && canRaise();
+  for (const id of ['raise', 'half', 'full', 'all']) $(id).hidden = !may;
+  if (idle) {
+    ['fold', 'call', 'raise'].forEach((id, i) => {
+      const b = $(id);
+      b.classList.toggle('on', i === at);
+      b.setAttribute('aria-pressed', i === at);
+      if (i < 2 || may) b.textContent = i === 2 && sure ? say('sure') : actName(i);
+    });
+    ['half', 'full', 'all'].forEach(id => {
+      $(id).textContent = say(id);
+    });
+  }
+}
+
+// Tells the player once that it is their turn, and what they hold.
+function sayTurn(playing, idle) {
+  if (playing && idle) {
+    const now = `${game.hand} ${game.list.length}`;
+    if (now !== heldBack) {
+      heldBack = now;
+      tell(
+        sentences([say('yourTurn'), ...(game.street ? [] : [say('youHold', { cards: spell(game.hole[0]) })]), holding(), actName(1)], LANG),
+      );
+    }
+  }
+}
+
+function showTip(idle) {
+  if (game.done && shown) $('tip').textContent = `${winnersSay()} · ${spoken('goOn')}`;
+  else if (idle) fill($('tip'), at === 2 ? 'tipRaise' : 'tipPlay');
+  else if (game.folded[0] && !game.done) fill($('tip'), 'tipSkip');
+  else $('tip').textContent = '';
+}
+
+function draw(dt) {
+  drawTable(dt);
+  const playing = state === 'playing';
+  const idle = ready();
+  shadows(moving);
+  music(98, [0, 2, 3, 5, 7, 9, 10], false, playing || state === 'title');
+  moving = false;
+  moveCards(dt);
+  swayPeople(dt);
   document.body.classList.toggle('playing', playing);
   if (heraldTimer > 0 && (heraldTimer -= dt) <= 0) $('herald').classList.remove('show');
   const text = [
@@ -1040,36 +1093,10 @@ function draw(dt) {
   ].join('|');
   if (text === told) return;
   told = text;
-  $('turn').textContent = game.done ? say('handN', { n: game.hand }) : mine() ? say('yourTurn') : say('thinks', { who: nameOf(game.turn) });
-  $('blinds').textContent = say('blindsAre', { a: money(game.small), b: money(game.big), n: game.hand });
-  $('foe').textContent = `${say(LEVELS[game.level])} · ${say('seedIs', { seed: game.seed })}`;
-  for (const id of ['fold', 'call', 'raise', 'half', 'full', 'all', 'hint']) $(id).hidden = !idle;
-  const may = idle && canRaise();
-  for (const id of ['raise', 'half', 'full', 'all']) $(id).hidden = !may;
-  if (idle) {
-    ['fold', 'call', 'raise'].forEach((id, i) => {
-      const b = $(id);
-      b.classList.toggle('on', i === at);
-      b.setAttribute('aria-pressed', i === at);
-      if (i < 2 || may) b.textContent = i === 2 && sure ? say('sure') : actName(i);
-    });
-    ['half', 'full', 'all'].forEach(id => {
-      $(id).textContent = say(id);
-    });
-  }
-  if (playing && idle) {
-    const now = `${game.hand} ${game.list.length}`;
-    if (now !== heldBack) {
-      heldBack = now;
-      tell(
-        sentences([say('yourTurn'), ...(game.street ? [] : [say('youHold', { cards: spell(game.hole[0]) })]), holding(), actName(1)], LANG),
-      );
-    }
-  }
+  showStatus();
+  showButtons(idle);
+  sayTurn(playing, idle);
   readOut();
-  if (game.done && shown) $('tip').textContent = `${winnersSay()} · ${spoken('goOn')}`;
-  else if (idle) fill($('tip'), at === 2 ? 'tipRaise' : 'tipPlay');
-  else if (game.folded[0] && !game.done) fill($('tip'), 'tipSkip');
-  else $('tip').textContent = '';
+  showTip(idle);
   tags(); // last: they keep clear of the line below, whose height is known only now
 }
