@@ -1,0 +1,218 @@
+// The rules of no-limit hold'em and its computer players. No drawing in here, so all of it can be tested.
+// Everything that chance decides comes from the seed of the match: the same seed and the same moves give the same match.
+
+// Self-contained: the page also hands this function's own text to the thread the computer thinks in.
+// A card is a number from 0 to 51: its rank (0 is a two, 12 an ace) times four, plus its suit.
+export function pokerCore() {
+  const rankOf = c => c >> 2, suitOf = c => c & 3;
+  // Numbers from 0 up to 1, always the same ones for the same seed.
+  function dice(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = s + 0x6d2b79f5 | 0;
+      let t = Math.imul(s ^ s >>> 15, 1 | s);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  // One number out of several, so that hand 3 of a match and hand 4 have nothing in common.
+  const blend = (...list) => list.reduce((h, n) => Math.imul(h ^ n, 0x9e3779b1) ^ (h >>> 13), 0x2545f491) >>> 0;
+  function shuffled(roll, without = []) {
+    const deck = [];
+    for (let c = 0; c < 52; c++) if (!without.includes(c)) deck.push(c);
+    for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(roll() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+    return deck;
+  }
+
+  // What five to seven cards are worth: a higher number beats a lower one, equal ones share.
+  // The kind of hand (0 high card, 8 straight flush) comes first, then up to five ranks that settle a tie.
+  const topOfRun = bits => { for (let top = 12; top >= 4; top--) if ((bits >> (top - 4) & 31) === 31) return top; return (bits & 0x100f) === 0x100f ? 3 : -1; };
+  const pack = (kind, ranks) => ranks.reduce((sum, r, i) => sum + r * 16 ** (4 - i), kind * 16 ** 5);
+  function worth(cards) {
+    const counts = Array(13).fill(0), suits = [0, 0, 0, 0], ofSuit = [0, 0, 0, 0];
+    let bits = 0;
+    for (const c of cards) { counts[rankOf(c)]++; suits[suitOf(c)] |= 1 << rankOf(c); ofSuit[suitOf(c)]++; bits |= 1 << rankOf(c); }
+    const flush = ofSuit.findIndex(n => n >= 5), high = (from, n) => { const out = []; for (let r = 12; r >= 0 && out.length < n; r--) if (from >> r & 1) out.push(r); return out; };
+    if (flush >= 0) { const top = topOfRun(suits[flush]); if (top >= 0) return pack(8, [top]); }
+    const having = n => { const out = []; for (let r = 12; r >= 0; r--) if (counts[r] === n) out.push(r); return out; }, but = (...ranks) => ranks.reduce((b, r) => b & ~(1 << r), bits);
+    const fours = having(4), threes = having(3), pairs = having(2);
+    if (fours.length) return pack(7, [fours[0], ...high(but(fours[0]), 1)]);
+    if (threes.length && threes.length + pairs.length > 1) return pack(6, [threes[0], Math.max(threes[1] ?? -1, pairs[0] ?? -1)]);
+    if (flush >= 0) return pack(5, high(suits[flush], 5));
+    const top = topOfRun(bits);
+    if (top >= 0) return pack(4, [top]);
+    if (threes.length) return pack(3, [threes[0], ...high(but(threes[0]), 2)]);
+    if (pairs.length > 1) return pack(2, [pairs[0], pairs[1], ...high(but(pairs[0], pairs[1]), 1)]);
+    if (pairs.length) return pack(1, [pairs[0], ...high(but(pairs[0]), 3)]);
+    return pack(0, high(bits, 5));
+  }
+  const kindOf = value => Math.floor(value / 16 ** 5), ranksOf = value => [4, 3, 2, 1, 0].map(i => Math.floor(value / 16 ** i) % 16);
+
+  // How good two cards are before anything is on the table, from 0 to 1: high cards, pairs, and cards that fit together.
+  function promise([a, b]) {
+    const hi = Math.max(rankOf(a), rankOf(b)), lo = Math.min(rankOf(a), rankOf(b)), gap = hi - lo;
+    if (!gap) return Math.min(1, 0.5 + hi * 0.043);
+    return Math.min(1, (hi * 0.034 + lo * 0.022) + (suitOf(a) === suitOf(b) ? 0.06 : 0) + (gap < 5 ? 0.06 - gap * 0.012 : 0));
+  }
+
+  // How often a hand wins against `others` more, a shared win counting in part. Hidden cards are dealt out again and
+  // again. bold[i], from 0 to 1, is how strong the i-th opponent has acted: such a one more seldom holds rubbish.
+  function chance({ hole, board, bold, runs }, roll) {
+    let won = 0;
+    for (let k = 0; k < runs; k++) {
+      const deck = shuffled(roll, [...hole, ...board]), hands = [];
+      let at = 0;
+      for (const b of bold) {
+        let hand = deck.slice(at, at + 2);
+        for (let tries = 0; tries < 3 && promise(hand) < b * 0.62 * roll() + b * 0.18; tries++) { at += 2; hand = deck.slice(at, at + 2); }
+        hands.push(hand); at += 2;
+      }
+      const table = [...board, ...deck.slice(at, at + 5 - board.length)], mine = worth([...hole, ...table]);
+      let share = 1;
+      for (const hand of hands) { const v = worth([...hand, ...table]); if (v > mine) { share = 0; break; } if (v === mine) share++; }
+      if (share) won += 1 / share;
+    }
+    return won / runs;
+  }
+
+  // What a computer player does, from what it can see: its own cards, the table, and how everyone has bet.
+  // manner: { loose, bold, bluff }, each about 0 to 1. level: 0 gentle, 1 even, 2 hard.
+  function think({ view, manner, level, runs, seed }) {
+    const roll = dice(seed), { owe, pot, min, max, blind, stack } = view, reads = level > 0;
+    const wins = chance({ hole: view.hole, board: view.board, bold: view.bold.map(b => reads ? b : 0), runs }, roll);
+    const n = view.bold.length, fair = 1 / (n + 1), odds = owe / (pot + owe), haze = [0.1, 0.045, 0.012][level], feel = wins + (roll() * 2 - 1) * haze;
+    const move = (kind, more = {}) => ({ move: kind, wins, odds, ...more });
+    // A raise is some part of the pot, larger for a bold player, and never leaves a few lonely chips behind.
+    const raise = part => { if (max === null) return move('call'); let to = Math.round((view.bet + owe + (pot + owe) * part) / 5) * 5; to = Math.max(min, Math.min(max, to)); if (to > max * 0.7) to = max; return move(to); };
+    const strong = fair + (1 - fair) * (0.36 - manner.bold * 0.14), good = feel > strong, great = feel > fair + (1 - fair) * 0.62, size = 0.45 + manner.bold * 0.35 + roll() * 0.25;
+    if (great && roll() < 0.88) return raise(size + 0.15);
+    if (good && owe <= pot * 0.5 && roll() < 0.35 + manner.bold * 0.45) return raise(size);
+    // A bluff tells the story of a strong hand, so it needs few listeners and a table that could have helped.
+    if (level > 0 && n <= 2 && owe <= blind && roll() < manner.bluff * (view.last ? 0.4 : 0.2)) return raise(size);
+    if (!owe) return move('call');
+    // Gentle players want to see the next card and pay too much for it. The better ones ask what a card costs.
+    const extra = level === 0 ? 0.1 + manner.loose * 0.1 : (manner.loose - 0.5) * 0.08, risk = level === 2 ? 0.05 * owe / (stack + 1) : 0;
+    return feel + extra - risk >= odds + (view.board.length < 5 ? 0 : 0.01) ? move('call') : move('fold');
+  }
+  return { rankOf, suitOf, dice, blend, shuffled, worth, kindOf, ranksOf, promise, chance, think };
+}
+
+// ---- A match -------------------------------------------------------------------------------------
+export const core = pokerCore();
+export const SEATS = [2, 3, 5], CHIPS = 1000, PACES = [5, 10];                 // how many sit down, what each starts with, hands until the blinds go up
+export const BLINDS = [10, 20, 30, 50, 80, 120, 200, 300, 500, 800, 1200, 2000]; // the small one; the big one is twice that
+export const blindsAt = (hand, pace) => BLINDS[Math.min(BLINDS.length - 1, Math.floor((hand - 1) / pace))];
+
+// A seed as people write it: a word, a name or a number. The same text always gives the same number.
+export const seedOf = text => { const t = String(text).normalize('NFC').trim().toLowerCase(); return /^\d{1,9}$/.test(t) ? Number(t) : [...t].reduce((h, ch) => Math.imul(h ^ ch.codePointAt(0), 16777619) >>> 0, 2166136261); };
+
+// meta: { seats, level, pace, seed (a text) }. Seat 0 is the person at the keyboard.
+export function begin(meta) {
+  const g = { ...meta, list: [], hand: 0, stacks: Array(meta.seats).fill(CHIPS), places: Array(meta.seats).fill(null), button: 0, over: null };
+  g.button = Math.floor(core.dice(core.blend(seedOf(g.seed), 0))() * g.seats);
+  deal(g); return g;
+}
+const nextSeat = (g, p, fits) => { for (let k = 1; k <= g.seats; k++) { const q = (p + k) % g.seats; if (fits(q)) return q; } return -1; };
+const seated = g => g.stacks.flatMap((_, p) => g.places[p] === null ? [p] : []);
+
+function deal(g) {
+  g.hand++;
+  const deck = core.shuffled(core.dice(core.blend(seedOf(g.seed), g.hand))), here = seated(g), small = blindsAt(g.hand, g.pace);
+  Object.assign(g, { deck, small, big: small * 2, board: [], street: 0, hole: g.stacks.map(() => []), bets: g.stacks.map(() => 0), paid: g.stacks.map(() => 0), folded: g.stacks.map((_, p) => g.places[p] !== null), acted: g.stacks.map(() => false), bold: g.stacks.map(() => 0), did: g.stacks.map(() => null), done: null });
+  if (g.hand > 1) g.button = nextSeat(g, g.button, p => g.places[p] === null);
+  // With two players the one with the button pays the small blind and speaks first.
+  const first = here.length === 2 ? g.button : nextSeat(g, g.button, p => g.places[p] === null), second = nextSeat(g, first, p => g.places[p] === null);
+  let at = 0; for (let k = 0; k < 2; k++) for (const p of here) g.hole[p].push(deck[at++]);
+  g.at = at; g.blinds = [first, second];
+  pay(g, first, g.small); pay(g, second, g.big);
+  g.high = g.big; g.step = g.big; g.turn = second; pass(g);
+}
+function pay(g, p, n) { const chips = Math.min(n, g.stacks[p]); g.stacks[p] -= chips; g.bets[p] += chips; g.paid[p] += chips; }
+export const potOf = g => g.paid.reduce((a, b) => a + b, 0);
+const inHand = g => g.folded.flatMap((f, p) => f ? [] : [p]);
+
+// What the player whose turn it is may do: owe (what a call costs), and the lowest and highest sum to raise to,
+// or null if there is nobody or nothing left to raise.
+export function choices(g) {
+  const p = g.turn, owe = Math.min(g.high - g.bets[p], g.stacks[p]), all = g.bets[p] + g.stacks[p], others = inHand(g).some(q => q !== p && g.stacks[q] > 0);
+  const may = all > g.high && others && !g.acted[p];
+  return { owe, min: may ? Math.min(all, g.high + g.step) : null, max: may ? all : null };
+}
+// Does a move: 'fold', 'call' (which is a check when nothing is owed) or a number, the sum to raise to.
+// False, with nothing changed, if it isn't allowed.
+export function advance(g, move) {
+  if (g.done || g.over) return false;
+  const p = g.turn, { owe, min, max } = choices(g);
+  if (move === 'fold') { g.folded[p] = true; g.did[p] = 'fold'; }
+  else if (move === 'call') { pay(g, p, owe); g.did[p] = owe ? g.stacks[p] ? 'call' : 'all-in' : 'check'; g.acted[p] = true; if (owe) g.bold[p] = Math.max(g.bold[p], Math.min(0.6, owe / (potOf(g) + 1) * 1.2)); }
+  else {
+    if (min === null || !Number.isInteger(move) || move < min || move > max) return false;
+    const by = move - g.high; pay(g, p, move - g.bets[p]);
+    // Anyone who has spoken may raise again after a full raise, and only call after a smaller one.
+    if (by >= g.step) { g.step = by; g.acted.fill(false); }
+    g.high = move; g.did[p] = g.stacks[p] ? 'raise' : 'all-in'; g.acted[p] = true; g.bold[p] = Math.min(1, g.bold[p] + 0.35 + 0.3 * Math.min(1, by / (potOf(g) - by)));
+  }
+  g.list.push(move); pass(g); return true;
+}
+// On to the next one who has something to decide, the next street, or the end of the hand.
+function pass(g) {
+  const live = inHand(g);
+  if (live.length === 1) return settle(g);
+  const open = q => !g.folded[q] && g.stacks[q] > 0 && (g.bets[q] < g.high || !g.acted[q]), next = nextSeat(g, g.turn, open);
+  // Who has matched every bet and faces only players without chips has nothing left to decide.
+  if (next >= 0 && (g.bets[next] < g.high || live.filter(q => g.stacks[q] > 0).length > 1)) { g.turn = next; return; }
+  if (g.street === 3) return settle(g);
+  g.street++; const count = g.street === 1 ? 3 : 1; g.board.push(...g.deck.slice(g.at, g.at + count)); g.at += count;
+  g.bets.fill(0); g.acted = g.stacks.map(() => false); g.high = 0; g.step = g.big; g.turn = g.button;
+  if (live.filter(q => g.stacks[q] > 0).length > 1) g.did = g.did.map(d => d === 'fold' || d === 'all-in' ? d : null);
+  pass(g);
+}
+// The chips go to the best hand among those who paid for them. Whoever paid less can win only that much from each.
+function settle(g) {
+  const live = inHand(g), shown = live.length > 1, value = g.stacks.map((_, p) => g.folded[p] || !shown ? 0 : core.worth([...g.hole[p], ...g.board])), won = g.stacks.map(() => 0), before = [...g.stacks], pots = [];
+  let floor = 0;
+  // Whoever folded may have paid more than anyone still in could match: the last pot takes that too.
+  const tops = [...new Set(live.map(p => g.paid[p]))].sort((a, b) => a - b), last = tops.at(-1);
+  for (const top of tops) {
+    const chips = g.paid.reduce((sum, n) => sum + Math.max(0, (top === last ? n : Math.min(n, top)) - floor), 0), able = live.filter(p => g.paid[p] >= top), best = Math.max(...able.map(p => value[p])), winners = able.filter(p => value[p] === best);
+    const share = Math.floor(chips / winners.length); let odd = chips - share * winners.length;
+    // Chips that can't be shared go one by one to whoever sits first after the button.
+    for (let k = 1; k <= g.seats; k++) { const p = (g.button + k) % g.seats; if (winners.includes(p)) { won[p] += share + (odd > 0 ? 1 : 0); odd--; } }
+    pots.push({ chips, winners }); floor = top;
+  }
+  g.stacks = g.stacks.map((n, p) => n + won[p]);
+  g.done = { won, value, shown, pots, was: before }; g.turn = -1;
+  // Who lost everything takes a place; of two in one hand, the one who had more is placed higher.
+  const left = seated(g).filter(p => g.stacks[p] > 0), out = seated(g).filter(p => g.stacks[p] === 0).sort((a, b) => g.paid[a] - g.paid[b] || b - a);
+  out.forEach((p, i) => { g.places[p] = left.length + out.length - i; });
+  if (left.length === 1) g.places[left[0]] = 1;
+  if (g.places[0] !== null) g.over = { place: g.places[0], hands: g.hand };
+}
+// The next hand, once the last one is settled.
+export function nextHand(g) { if (!g.done || g.over) return false; g.list.push('deal'); deal(g); return true; }
+
+// All that player p may know, which is all the computer is ever told.
+export function viewOf(g, p) {
+  const { owe, min, max } = choices(g), others = inHand(g).filter(q => q !== p);
+  return { hole: g.hole[p], board: g.board, owe, min, max, pot: potOf(g), bet: g.bets[p], stack: g.stacks[p], blind: g.big, bold: others.map(q => g.bold[q]), last: !others.some(q => g.stacks[q] > 0 && !g.acted[q]) };
+}
+// The people at the table, and how each of them plays.
+export const PEOPLE = [null, { id: 'marsh', loose: 0.3, bold: 0.35, bluff: 0.15 }, { id: 'harrow', loose: 0.75, bold: 0.8, bluff: 0.8 }, { id: 'quay', loose: 0.9, bold: 0.2, bluff: 0.1 }, { id: 'fenn', loose: 0.45, bold: 0.9, bluff: 0.45 }];
+export const RUNS = [60, 200, 500];
+// The question put to the thinker. Its seed follows from the match and from how many moves there were.
+export const question = (g, level = g.level) => ({ view: viewOf(g, g.turn), manner: PEOPLE[g.turn] ?? PEOPLE[1], level, runs: RUNS[level], seed: core.blend(seedOf(g.seed), g.hand, g.list.length, 77) });
+
+// ---- Saving --------------------------------------------------------------------------------------
+export const pack = g => ({ seats: g.seats, level: g.level, pace: g.pace, seed: g.seed, list: g.list });
+// A saved match, played through again move by move, or null if it isn't one worth going back to.
+export function restore(s) {
+  if (!s || !SEATS.includes(s.seats) || ![0, 1, 2].includes(s.level) || !PACES.includes(s.pace) || typeof s.seed !== 'string' || !s.seed || s.seed.length > 40 || !Array.isArray(s.list) || s.list.length > 20000) return null;
+  const g = begin({ seats: s.seats, level: s.level, pace: s.pace, seed: s.seed });
+  return s.list.every(m => m === 'deal' ? nextHand(g) : advance(g, m)) && !g.over ? g : null;
+}
+// The five cards of a hand that count, for showing them: the first five of seven that are worth as much as all.
+export function bestFive(cards) {
+  const all = core.worth(cards), out = [];
+  const go = (from, some) => { if (some.length === 5) { if (core.worth(some) === all) out.push(some); return; } for (let i = from; i < cards.length && !out.length; i++) go(i + 1, [...some, cards[i]]); };
+  go(0, []); return out[0];
+}
