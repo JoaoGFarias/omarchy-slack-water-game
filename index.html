@@ -1729,7 +1729,9 @@ const PLACES = {
   2: [[0, 7.2], [0, -5.6]], 3: [[0, 7.2], [-7.4, -4.6], [7.4, -4.6]],
   5: [[0, 7.2], [-10, 1.6], [-5.6, -5.4], [5.6, -5.4], [10, 1.6]],
 };
-const seatAt = p => PLACES[g.seats][p], betAt = p => { const [x, z] = seatAt(p); return p ? [x * 0.62 + (g.seats === 2 ? 4.4 : 0), z * 0.62 + (z > 0 ? 1.6 : 0)] : [0, 3.5]; };
+const seatAt = p => PLACES[g.seats][p], betAt = p => { const [x, z] = seatAt(p); return p ? [x * (Math.abs(x) > 9 ? 0.56 : 0.72) + (g.seats === 2 ? 4.6 : 0), z * 0.62 + (z > 0 ? 1.6 : 0)] : [0, 3.5]; };
+// Names stand beside the people at the far side, over the deck, so the cloth stays free for cards and chips.
+const tagAt = p => { const [x, z] = seatAt(p); return p === 0 ? [-5.1, 7.2] : Math.abs(x) > 9 ? [x * 1.09, z + 2.6] : [x * 1.12 + (x < 0 ? -4.4 : 4.4), z - 3.2]; };
 const POT = [0, -2.35], DECK = [-6.9, 0.2], BOARD = i => [(i - 2) * 1.85, 0.15];
 
 // ---- Building ------------------------------------------------------------------------------------
@@ -1908,16 +1910,16 @@ function update(dt) {
 }
 
 // ---- Every picture -------------------------------------------------------------------------------
-const _v = new THREE.Vector3(); function pin(id, x, y, z) { _v.set(x, y, z).project(camera); const el = $(id), w = el.offsetWidth / 2 + 6; el.style.left = `${clamp((_v.x + 1) / 2 * innerWidth, w, innerWidth - w)}px`; el.style.top = `${clamp((1 - _v.y) / 2 * innerHeight, 60, innerHeight - 90)}px`; }
+const _v = new THREE.Vector3(); function pin(id, x, y, z) { _v.set(x, y, z).project(camera); const el = $(id), w = el.offsetWidth / 2 + 6, h = el.offsetHeight / 2; el.style.left = `${clamp((_v.x + 1) / 2 * innerWidth, w, innerWidth - w)}px`; el.style.top = `${clamp((1 - _v.y) / 2 * innerHeight, 50 + h, innerHeight - 58 - h)}px`; }
 function tags() {
   const live = state === 'playing' || state === 'paused';
   for (let p = 0; p < 5; p++) {
     const tag = $(`tag${p}`), bet = $(`bet${p}`), here = live && p < g.seats && (g.places[p] === null || g.hole[p].length > 0); tag.hidden = !here; bet.hidden = !here || !g.bets[p] || (g.done && shown); if (!here) continue;
     const did = g.done && shown ? g.folded[p] ? say('d_fold') : g.done.won[p] ? `+${money(g.done.won[p])}` : g.places[p] ? say('outTag') : '' : g.did[p] ? say(`d_${g.did[p].replace('-', '')}`) : '', hand = g.done?.shown && shown && !g.folded[p] ? handName(g.done.value[p]) : !p ? holding() : '';
     const b = document.createElement('b'), i = document.createElement('i'); b.textContent = nameOf(p); i.textContent = did; const lines = [b, `${money(g.done && !shown ? g.done.was[p] : g.stacks[p])}${did ? ' · ' : ''}`, i]; if (hand) lines.push(document.createElement('br'), hand); tag.replaceChildren(...lines);
-    tag.classList.toggle('now', g.turn === p && !g.done); tag.classList.toggle('gone', g.folded[p]); bet.textContent = money(g.bets[p]); const [x, z] = seatAt(p), [bx, bz] = betAt(p); if (!p) pin('tag0', -6.6, 0, 7.4); else pin(`tag${p}`, x * (Math.abs(x) > 9 ? 1.05 : 1), 0, Math.abs(x) > 9 ? z + 2.5 : z + 2.05 - (g.seats === 2 ? 0.2 : 0)); pin(`bet${p}`, bx + (p ? 0 : 0), 0, bz + 1.05);
+    tag.classList.toggle('now', g.turn === p && !g.done); tag.classList.toggle('gone', g.folded[p]); bet.textContent = money(g.bets[p]); const [bx, bz] = betAt(p), [tx, tz] = tagAt(p); pin(`tag${p}`, tx, 0, tz); pin(`bet${p}`, bx, 0, bz + 1.05);
   }
-  $('pot').hidden = !live || (g.done && shown); $('pot').textContent = say('potIs', { n: money(potOf(g)) }); pin('pot', POT[0] + (g.seats === 2 ? -3 : 0), 0, POT[1] - 0.75);
+  $('pot').hidden = !live || (g.done && shown); $('pot').textContent = say('potIs', { n: money(potOf(g)) }); pin('pot', POT[0], 0, POT[1] - 0.95);
 }
 function draw(dt) {
   drawTable(dt); const playing = state === 'playing', idle = ready(); shadows(moving); music(98, [0, 2, 3, 5, 7, 9, 10], false, playing || state === 'title'); moving = false;

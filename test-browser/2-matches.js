@@ -6,6 +6,6 @@ async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); for (let i
   // An empty field: every match gets a seed of its own.
   $('seed').value = ''; $('seed').dispatchEvent(new Event('input', { bubbles: true })); const seeds = new Set(), ends = [];
   for (let n = 0; n < 6; n++) { T.opt.seats = n % 3; T.opt.level = n % 2; T.opt.pace = 0; key('n', 'KeyN'); if (!await until(() => T.state === 'playing' && !T.g.list.length)) { errs.push('no new match'); break; } seeds.add(T.g.seed);
-    for (let k = 0; k < 9000 && T.state === 'playing'; k++) { T.finish(); if (T.g.done) T.goOn(); else { const { min, max } = T.choices(T.g); T.commit(min !== null && k % 9 === 0 ? (k % 4 ? min : max) : k % 11 === 0 && T.choices(T.g).owe ? 'fold' : 'call'); } if (k % 40 === 0) await wait(0); }
+    for (let k = 0; k < 9000 && T.state === 'playing'; k++) { T.finish(); if (T.g.done) T.goOn(); else { const { min, max } = T.choices(T.g); T.commit(min !== null && k % 9 === 8 ? (k % 4 ? min : max) : k % 11 === 0 && T.choices(T.g).owe ? 'fold' : 'call'); } if (k % 40 === 0) await wait(0); }
     ends.push(`${T.g.seats}: ${$('over-title').textContent}, ${$('over-detail').textContent}`); if (T.state === 'playing') { errs.push(`a match did not end: hand ${T.g.hand}`); break; } }
   out.ended = ends.length === 6; out.ownSeeds = seeds.size === 6; return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, ends, seeds: [...seeds], errs: errs.slice(0, 5) }); }
