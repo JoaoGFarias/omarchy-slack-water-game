@@ -44,3 +44,5 @@ On the title: `1` `2` `3` players, `←` `→` level, `T` how fast the blinds ri
 `npm test`, `npm run coverage`, `npm run mutation` and `npm run browser` check it. Nothing needs installing for the first two but Node 24.
 
 MIT. The frame it is built on comes from Omarchy: see [LICENSE-omarchy](LICENSE-omarchy).
+
+Help is welcome, also without writing code: see [CONTRIBUTING.md](CONTRIBUTING.md).
