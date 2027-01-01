@@ -12,6 +12,8 @@ No-limit Texas hold'em for [Omarchy](https://omarchy.org)'s Game Vibes. A river 
 
 There is no money in it, no network, and nothing to buy.
 
+**[Play in the browser](https://lantern-row-games.github.io/slack-water/)**, with nothing to install. It needs a keyboard, a mouse or a gamepad.
+
 ## Install
 
 ```bash
