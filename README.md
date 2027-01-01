@@ -17,7 +17,7 @@ There is no money in it, no network, and nothing to buy.
 ## Install
 
 ```bash
-omarchy games vibes install https://github.com/JoaoGFarias/omarchy-slack-water-game.git
+omarchy games vibes install https://github.com/lantern-row-games/omarchy-slack-water-game.git
 ```
 
 Then open Game Vibes from the app launcher.

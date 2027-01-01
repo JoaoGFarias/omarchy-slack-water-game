@@ -8,7 +8,7 @@ No-limit Texas hold'em against one, two or four computer players. A match with t
 
 ## Start
 
-Needs Omarchy. Install it with `omarchy games vibes install https://github.com/JoaoGFarias/omarchy-slack-water-game.git`, then open **Slack Water** in Game Vibes. For the steps that need Chromium's own switches, open its `index.html` in Chromium.
+Needs Omarchy. Install it with `omarchy games vibes install https://github.com/lantern-row-games/omarchy-slack-water-game.git`, then open **Slack Water** in Game Vibes. For the steps that need Chromium's own switches, open its `index.html` in Chromium.
 
 - **Options:** press **O** on the title, pause or end screen: **Language**, **Controls**, **Movement** (As the system says, Less, Full), **Glow** (dark themes), **Sound**, **Log**. **Esc** goes back.
 - **Log:** Options, **Log**, then **Show** or **Save as a file**.
