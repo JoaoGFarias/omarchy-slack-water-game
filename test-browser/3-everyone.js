@@ -75,14 +75,44 @@ async () => {
     });
     await wait(300);
     if (cut().length) errs.push(`${n} table cut off: ${cut()}`);
-    const boxes = [...document.querySelectorAll('.tag, .bet, #hud > span, #panel button, #tip')]
-      .filter(e => e.getClientRects().length && e.textContent)
-      .map(e => [e.id, e.getBoundingClientRect()]);
-    boxes.forEach(([a, x], i) =>
-      boxes.slice(i + 1).forEach(([b, y]) => {
-        if (over(x, y)) errs.push(`${T.g.seats} players: ${a} lies over ${b}`);
-      }),
-    );
+    const overlaps = when => {
+      const boxes = [...document.querySelectorAll('.tag, .bet, #pot, #hud > span, #panel button, #tip')]
+        .filter(e => e.getClientRects().length && e.textContent)
+        .map(e => [e.id, e.getBoundingClientRect()]);
+      boxes.forEach(([a, x], i) =>
+        boxes.slice(i + 1).forEach(([b, y]) => {
+          if (over(x, y)) errs.push(`${T.g.seats} players, ${when}: ${a} lies over ${b}`);
+        }),
+      );
+    };
+    overlaps('as dealt');
+    // The widest tags don't come up in every match, so they are set here: each action, with each kind of hand, and a bet beside it.
+    if (T.g.done) continue;
+    const hands = [
+      [48, 41, 34, 27, 12],
+      [40, 41, 34, 27, 12],
+      [40, 41, 34, 35, 12],
+      [40, 41, 42, 27, 12],
+      [40, 37, 34, 31, 24],
+      [40, 32, 24, 16, 8],
+      [40, 41, 42, 35, 32],
+      [40, 41, 42, 43, 12],
+      [40, 36, 32, 28, 24],
+    ];
+    for (const [kind, hand] of hands.entries())
+      for (const [i, did] of ['raise', 'all-in'].entries()) {
+        const bet = 1100 + kind * 10 + i;
+        T.g.hole[0] = hand.slice(0, 2);
+        T.g.board = hand.slice(2);
+        for (let player = 0; player < T.g.seats; player++) {
+          T.g.did[player] = did;
+          T.g.bets[player] = bet;
+          T.g.stacks[player] = 1480;
+        }
+        key(i ? 'ArrowLeft' : 'ArrowRight'); // the table is written anew when the choice moves
+        if (!(await until(() => $('bet0').textContent.replace(/\D/g, '') === String(bet)))) errs.push(`hand ${kind} was not shown`);
+        overlaps(`hand ${kind}, ${did}`);
+      }
   }
   return JSON.stringify({ ok: !errs.length && Object.values(out).every(Boolean), out, lang: document.documentElement.lang, errs });
 }

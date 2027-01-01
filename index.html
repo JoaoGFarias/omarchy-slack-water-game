@@ -4340,6 +4340,48 @@ function pin(id, x, y, z) {
   el.style.top = `${clamp(((1 - vector.y) / 2) * innerHeight, 50 + h, $('panel').offsetTop - 8 - h)}px`;
 }
 
+const covers = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+// Puts a label just above another one that it would cover.
+function keepAbove(label, other) {
+  const box = label.getBoundingClientRect();
+  const below = other.getBoundingClientRect();
+  if (covers(box, below)) label.style.top = `${below.top - 4 - box.height / 2}px`;
+}
+
+// Moves a label sideways, away from the middle of another one that it would cover.
+function keepBeside(label, other) {
+  const box = label.getBoundingClientRect();
+  const beside = other.getBoundingClientRect();
+  if (!covers(box, beside)) return;
+  const half = box.width / 2;
+  const isLeft = box.left + half < beside.left + beside.width / 2;
+  label.style.left = `${isLeft ? Math.max(beside.left - 4 - half, half + 4) : Math.min(beside.right + 4 + half, innerWidth - half - 4)}px`;
+}
+
+// Long words make the tags wide, and rows of buttons push the player's own tag up. It grows to the left, never over the chips
+// they have bet. A neighbour's bet that it would cover moves up, nearer to its owner, or the tag moves aside if there is no room.
+function separateLabels() {
+  const tag = $('tag0');
+  const bet = $('bet0');
+  const betLeft = parseFloat(bet.style.left) - Math.max(bet.offsetWidth / 2, 32);
+  tag.style.left = `${Math.min(parseFloat(tag.style.left), betLeft - 6 - tag.offsetWidth / 2)}px`;
+  const others = [...Array(game.seats).keys()].slice(1);
+  for (const player of others) {
+    const chips = $(`bet${player}`);
+    const roomAbove = tag.getBoundingClientRect().top - chips.offsetHeight - 6;
+    if (roomAbove > $(`tag${player}`).getBoundingClientRect().bottom) keepAbove(chips, tag);
+    else {
+      keepBeside(tag, chips);
+      keepBeside(chips, tag);
+    }
+  }
+  for (const player of others) {
+    for (const owner of others) keepBeside($(`tag${owner}`), $(`bet${player}`));
+    keepAbove($('pot'), $(`bet${player}`));
+  }
+}
+
 function tags() {
   const live = state === 'playing' || state === 'paused';
   for (let player = 0; player < 5; player++) {
@@ -4380,6 +4422,7 @@ function tags() {
   $('pot').hidden = !live || (game.done && shown);
   $('pot').textContent = say('potIs', { n: money(potOf(game)) });
   pin('pot', POT[0], 0, POT[1] - 0.95);
+  if (live) separateLabels();
 }
 
 // Every card glides to where it belongs.
