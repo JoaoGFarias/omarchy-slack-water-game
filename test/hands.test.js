@@ -1,6 +1,5 @@
 // What cards are worth, the dice, and how the computer players judge a hand.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import { core, bestFive } from '../src/rules.js';
 
 const { worth, kindOf, ranksOf, dice, blend, shuffled, promise, chance, think } = core;

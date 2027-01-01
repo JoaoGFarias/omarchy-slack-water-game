@@ -1,6 +1,5 @@
 // A match: who sits where, what may be done, who gets the chips, and that a seed always deals the same.
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
+import { test, assert } from '../testlib/soft.js';
 import fs from 'node:fs';
 import {
   core,
