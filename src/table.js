@@ -325,5 +325,9 @@ function resign() {
   show('playing');
   hush();
   scenes = [];
+  faceUp = !game.done;
+  if (game.done) shown = true; // and its chips are paid
+  paying = null;
+  arrange();
   finish(false, say('resigned'), over());
 }

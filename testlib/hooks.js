@@ -43,6 +43,15 @@ window.T = {
   show,
   calm,
   reset,
+  get faceUp() {
+    return faceUp;
+  },
+  get paying() {
+    return paying;
+  },
+  get sinceEnd() {
+    return sinceEnd();
+  },
   name: NAME,
   words: WORDS[LANG],
   end: resign,

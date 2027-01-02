@@ -26,8 +26,7 @@ async () => {
   await wait(450);
   out.asks = T.state === 'paused' && $('yield').textContent !== before;
   $('yield').click();
-  await wait(100);
-  out.gaveUp = T.state === 'over';
+  out.gaveUp = await until(() => T.state === 'over');
   out.seedAtEnd = $('seed-was').textContent.includes('low water');
   // An empty field: every match gets a seed of its own.
   $('seed').value = '';

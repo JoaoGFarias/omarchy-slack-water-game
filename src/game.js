@@ -20,6 +20,8 @@ let hurry = false;
 let tide = 0;
 let water;
 let shown = false;
+let faceUp = false; // the player left in the middle of a hand: every hand still held is turned over
+let paying = null; // seconds since the chips of a finished hand started on their way to whoever won them
 const nameOf = p => (p ? say(PEOPLE[p].id) : say('you'));
 const money = n => n.toLocaleString(LANG);
 const mine = () => game.turn === 0;
@@ -501,6 +503,56 @@ const UP = new THREE.Vector3(0, 1, 0);
 const FLIP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI);
 const turned = a => new THREE.Quaternion().setFromAxisAngle(UP, a);
 const tilted = a => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a);
+const stackAt = p => {
+  const [x, z] = seatAt(p);
+  return p ? [x + (x > 9 ? -0.4 : x < -9 ? 0.4 : x < 0 ? -2.9 : 2.9), z + (Math.abs(x) > 9 ? -2.6 : 0.2)] : [5, 6.9];
+};
+
+// Once a hand is over the bets slide together into the pot, and from there to whoever won them.
+const GATHER = 0.35;
+const PAID = 1.1;
+const slideTo = (from, to, k) => {
+  const e = clamp(k, 0, 1);
+  const s = e * e * (3 - 2 * e);
+  return [from[0] + (to[0] - from[0]) * s, from[1] + (to[1] - from[1]) * s];
+};
+
+function layChips() {
+  const open = !game.done || !shown || (paying !== null && paying < GATHER); // the pot is not handed out yet
+  const under = paying !== null;
+  used = 0;
+  game.stacks.forEach((n, p) => {
+    const now = game.done && (!shown || under) ? game.done.was[p] : n;
+    if (now) heap(now, ...stackAt(p));
+  });
+  if (open) {
+    game.bets.forEach((n, p) => {
+      if (n) heap(n, ...slideTo(betAt(p), POT, under ? paying / GATHER : 0), 6);
+    });
+    const lies = potOf(game) - game.bets.reduce((a, b) => a + b, 0);
+    if (lies > 0) heap(lies, ...POT, 7);
+  } else if (under)
+    game.done.won.forEach((n, p) => {
+      if (n) heap(n, ...slideTo(POT, stackAt(p), (paying - GATHER) / (PAID - GATHER)), 7);
+    });
+  chips.count = used;
+  chips.instanceMatrix.needsUpdate = true;
+  if (chips.instanceColor) chips.instanceColor.needsUpdate = true;
+}
+
+function payOut(dt) {
+  if (paying === null || state === 'paused') return;
+  paying += dt;
+  moving = true;
+  if (paying >= PAID) {
+    paying = null;
+    chink(5);
+  }
+  layChips();
+}
+
+// Leaving in the middle of a hand shows the others' cards. After a finished hand they were there for as long as the player liked.
+const lastMoment = () => (faceUp ? 2.5 : 0);
 function arrange(snap = false) {
   const lying = new Set();
   const aim = (c, x, y, z, q, size, open) => {
@@ -538,7 +590,7 @@ function arrange(snap = false) {
       const [x, z] = seatAt(p);
       const up = best.has(c) ? 0.35 : 0;
       if (!p) return aim(c, x + (i - 0.5) * 1.95, 0.35 + up + i * 0.02, z, tilted(0.42).multiply(turned((0.5 - i) * 0.08)), 1.28, true);
-      const open = ends;
+      const open = ends || faceUp;
       const side = Math.abs(x) > 9;
       aim(
         c,
@@ -552,23 +604,7 @@ function arrange(snap = false) {
     }),
   );
   for (const o of cards) if (!lying.has(o.userData.c)) o.visible = false;
-  used = 0;
-  game.stacks.forEach((n, p) => {
-    const now = game.done && !shown ? game.done.was[p] : n;
-    const [x, z] = seatAt(p);
-    if (now) heap(now, p ? x + (x > 9 ? -0.4 : x < -9 ? 0.4 : x < 0 ? -2.9 : 2.9) : 5, p ? z + (Math.abs(x) > 9 ? -2.6 : 0.2) : 6.9);
-  });
-  game.bets.forEach((n, p) => {
-    if (n && !(game.done && shown)) {
-      const [x, z] = betAt(p);
-      heap(n, x, z, 6);
-    }
-  });
-  const lies = potOf(game) - game.bets.reduce((a, b) => a + b, 0);
-  if (lies > 0 && !(game.done && shown)) heap(lies, ...POT, 7);
-  chips.count = used;
-  chips.instanceMatrix.needsUpdate = true;
-  if (chips.instanceColor) chips.instanceColor.needsUpdate = true;
+  layChips();
   const b = scene.getObjectByName('button');
   const [bx, bz] = betAt(game.button);
   b.position.set(game.button ? bx + 1.9 : -3.7, -0.35, game.button ? bz + 0.5 : 6.2);
@@ -600,6 +636,8 @@ function reset() {
   fresh = false;
   score = 0;
   shown = !!game.done;
+  faceUp = false;
+  paying = null;
   hurry = false;
   heldBack = '';
   lastPointer.copy(pointer);
@@ -706,6 +744,7 @@ const contested = i => {
 function showEnd() {
   shown = true;
   hurry = false;
+  paying = calm() ? null : 0;
   arrange();
   chink(4);
   if (game.done.won[0] > 0) [523, 659, 784].forEach((f, i) => setTimeout(() => sound(f, 0.16, 'triangle', f, 0.1), i * 70));
@@ -725,6 +764,7 @@ function showEnd() {
   if (out.length && !game.over) herald(out.join(' · '), 2);
 }
 
+const onward = () => (game.over ? 'seeResult' : 'goOn');
 const over = () => say('final', { n: game.hand });
 function goOn() {
   if (game.over) {
@@ -734,6 +774,7 @@ function goOn() {
   const was = game.small;
   nextHand(game);
   shown = false;
+  paying = null;
   hurry = false;
   keep();
   for (const o of cards) o.visible = false;
@@ -774,7 +815,7 @@ const tableSays = () => (game.board.length ? say('onTable', { cards: spell(game.
 const holding = () => (game.board.length ? handName(core.worth([...game.hole[0], ...game.board])) : '');
 const standing = () =>
   game.done && shown
-    ? sentences([winnersSay(), say('goOn')], LANG)
+    ? sentences([winnersSay(), say(onward())], LANG)
     : sentences(
         [
           say('youHold', { cards: spell(game.hole[0]) }),
@@ -887,7 +928,8 @@ function update(dt) {
   if (game.folded[0] && !game.done && (chosen || click)) hurry = true;
   if (scenes.length || state !== 'playing') return;
   if (game.done) {
-    if (chosen || click) goOn();
+    // The hand that ends the match is not pressed away by the key that was still being hammered.
+    if ((chosen || click) && !(game.over && paying !== null && paying < 0.6)) goOn();
     return;
   }
   if (!mine()) {
@@ -989,7 +1031,7 @@ function separateLabels() {
 }
 
 function tags() {
-  const live = state === 'playing' || state === 'paused';
+  const live = state === 'playing' || state === 'paused' || state === 'ending';
   for (let player = 0; player < 5; player++) {
     const tag = $(`tag${player}`);
     const bet = $(`bet${player}`);
@@ -1067,7 +1109,8 @@ function swayPeople(dt) {
 }
 
 function showStatus() {
-  $('turn').textContent = game.done ? say('handN', { n: game.hand }) : mine() ? say('yourTurn') : say('thinks', { who: nameOf(game.turn) });
+  $('turn').textContent =
+    game.done || faceUp ? say('handN', { n: game.hand }) : mine() ? say('yourTurn') : say('thinks', { who: nameOf(game.turn) });
   $('blinds').textContent = say('blindsAre', { a: money(game.small), b: money(game.big), n: game.hand });
   $('foe').textContent = `${say(LEVELS[game.level])} · ${say('seedIs', { seed: game.seed })}`;
 }
@@ -1103,7 +1146,7 @@ function sayTurn(playing, idle) {
 }
 
 function showTip(idle) {
-  if (game.done && shown) $('tip').textContent = `${winnersSay()} · ${spoken('goOn')}`;
+  if (game.done && shown) $('tip').textContent = `${winnersSay()} · ${spoken(onward())}`;
   else if (idle) fill($('tip'), at === 2 ? 'tipRaise' : 'tipPlay');
   else if (game.folded[0] && !game.done) fill($('tip'), 'tipSkip');
   else $('tip').textContent = '';
@@ -1116,9 +1159,10 @@ function draw(dt) {
   shadows(moving);
   music(98, [0, 2, 3, 5, 7, 9, 10], false, playing || state === 'title');
   moving = false;
+  payOut(dt);
   moveCards(dt);
   swayPeople(dt);
-  document.body.classList.toggle('playing', playing);
+  document.body.classList.toggle('playing', playing || state === 'ending');
   if (heraldTimer > 0 && (heraldTimer -= dt) <= 0) $('herald').classList.remove('show');
   const text = [
     game.list.length,
