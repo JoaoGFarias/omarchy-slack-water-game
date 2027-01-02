@@ -3928,8 +3928,8 @@ const slideTo = (from, to, k) => {
 };
 
 function layChips() {
-  const open = !game.done || !shown || (paying !== null && paying < GATHER); // the pot is not handed out yet
-  const under = paying !== null;
+  const under = paying !== null && !calm(); // in a calm picture they are simply there
+  const open = !game.done || !shown || (under && paying < GATHER); // the pot is not handed out yet
   used = 0;
   game.stacks.forEach((n, p) => {
     const now = game.done && (!shown || under) ? game.done.was[p] : n;
@@ -4154,7 +4154,7 @@ const contested = i => {
 function showEnd() {
   shown = true;
   hurry = false;
-  paying = calm() ? null : 0;
+  paying = 0;
   arrange();
   chink(4);
   if (game.done.won[0] > 0) [523, 659, 784].forEach((f, i) => setTimeout(() => sound(f, 0.16, 'triangle', f, 0.1), i * 70));
